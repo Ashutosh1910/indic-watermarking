@@ -43,9 +43,10 @@ CPUS=$(( GPUS * ${WM_CPUS_PER_GPU:-4} )); (( CPUS > MAX_CPUS )) && CPUS=$MAX_CPU
 MEM=$(( GPUS * 48 )); (( MEM > MAX_MEM )) && MEM=$MAX_MEM   # each generation process loads the weights through CPU RAM
 MEM="${MEM}G"
 extra=()
-[[ "$P" == gpu_h200_8 ]] && extra=(--set "generate.token_budget=${WM_TOKEN_BUDGET:-250000}")  # 141 GB cards: bigger batches
+# 141 GB cards: bigger batches (not added twice: a resubmission passes the first job's arguments again)
+[[ "$P" == gpu_h200_8 && " $* " != *"generate.token_budget="* ]] && extra=(--set "generate.token_budget=${WM_TOKEN_BUDGET:-250000}")
 mkdir -p "$REPO/logs"
-args=(-p "$P" --gres="gpu:$GPUS" --cpus-per-task="$CPUS" --mem="$MEM" --time="$TIME" --no-requeue
+args=(-p "$P" --gres="gpu:$GPUS" --cpus-per-task="$CPUS" --mem="$MEM" --time="$TIME" --requeue --open-mode=append
       --job-name="$JOBNAME" --output="$REPO/logs/$JOBNAME.%j.out" --signal=B:TERM@900
       --export="ALL,WM_ENV=$WM_ENV,WM_JOBNAME=$JOBNAME,WM_PARTITION=$P,WM_GPUS=$GPUS,WM_TIME=$TIME,WM_QOS=$QOS,WM_CHAIN=${WM_CHAIN:-0}")
 [[ -n "$QOS" ]] && args+=(--qos="$QOS")

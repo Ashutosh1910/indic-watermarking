@@ -71,8 +71,14 @@ squeue -u $USER -n ashutosh; tail -f logs/ashutosh.<jobid>.out
 * **Stopping.** `touch /scratch/$USER/wm/STOP` (no resubmission), then `scancel <jobid>`. What was generated
   stays in the dump; the same submit command resumes it after a fix.
 * **Walltime and resubmission.** Jobs ask for 23 h 50 min, which every partition allows. Fifteen minutes before
-  the limit the job stops cleanly and queues itself again (`--dependency=afterany`), up to `WM_MAX_CHAIN=8` times,
-  and the new job resumes the dump. To stop a chain: `touch /scratch/$USER/wm/STOP`, then `scancel` the jobs.
+  the limit the job stops cleanly and puts itself back in the queue with `scontrol requeue` (same job id and log,
+  so it does not count against the account's submit limit, which other users of the shared account also use),
+  up to `WM_MAX_CHAIN=8` times; the restarted job resumes the dump and skips the precheck. If requeue is refused
+  it submits a new job; if that fails too (e.g. `QOSMaxSubmitJobPerUserLimit`), the log ends with
+  `== RESUBMIT FAILED` and the command to resume by hand. To stop: `touch /scratch/$USER/wm/STOP`, then `scancel`.
+* **Speed.** Each batch line in `dump/<name>/logs/gen.*.log` shows `steps` and `ms/step`. `sbatch
+  promptset/job/bench_gen.sh` (1 GPU, under 40 min) prints ms/step and tok/s by batch size for no watermark, the
+  stock transformers SynthID processor and the top-k processor the job uses.
 * **Offline.** Inside jobs `HF_HUB_OFFLINE=1`: the weights and tokenizer come from the cache setup filled, so
   compute nodes need no internet (`WM_ONLINE=1` turns this off).
 * **Scratch purge.** `/scratch` deletes files 15 days after their last modification. Every job start (and setup)

@@ -52,7 +52,7 @@ nvidia-smi --query-gpu=index,name,memory.total,memory.used --format=csv 2>/dev/n
 
 # First job of a chain: check GPUs and the model before the study starts (WM_PRECHECK=0 skips it,
 # WM_PRECHECK=tests also runs the CPU test suites). A failed check stops here, with no resubmission.
-if [[ -n "${SLURM_JOB_ID:-}" && "${WM_CHAIN:-0}" -eq 0 && "${WM_PRECHECK:-1}" != 0 ]]; then
+if [[ -n "${SLURM_JOB_ID:-}" && "${WM_CHAIN:-0}" -eq 0 && "${SLURM_RESTART_COUNT:-0}" -eq 0 && "${WM_PRECHECK:-1}" != 0 ]]; then
   if ! bash "$REPO/promptset/job/precheck.sh" $([[ "${WM_PRECHECK:-1}" == tests ]] && echo --tests); then
     echo "[$(date -u +%FT%TZ)] precheck failed: the study did not start (fix, then submit again)"
     exit 2
@@ -70,18 +70,29 @@ if [[ $CODE -gt 128 ]]; then wait "$PID"; CODE=$?; fi   # wait again after a tra
 set -e
 echo "[$(date -u +%FT%TZ)] run_study.py exit $CODE (0 = done, 1 = done with failures, see dump/failures; 130 = interrupted, resubmit to resume)"
 
-# Time limit (or scancel/preemption) -> exit 130: queue the same job again; it resumes where this one stopped.
-CHAIN="${WM_CHAIN:-0}"
+# Time limit (or scancel/preemption) -> exit 130: put the same job back in the queue; it resumes where it
+# stopped. First `scontrol requeue` (same job id, so it does not count against the per-user submit limit,
+# which the shared account's other jobs also use up); if that is refused, a new sbatch. If both fail, say so.
+CHAIN=$(( ${WM_CHAIN:-0} + ${SLURM_RESTART_COUNT:-0} ))
 if [[ $CODE -eq 130 && -n "${SLURM_JOB_ID:-}" && -n "${WM_ENV:-}" && -z "${WM_NO_RESUBMIT:-}" ]]; then
-  if [[ $CHAIN -lt ${WM_MAX_CHAIN:-8} ]]; then
-    if [[ -e "${WM_ROOT:-/nonexistent}/STOP" ]]; then
-      echo "not resubmitting: $WM_ROOT/STOP exists (delete it to allow resubmission again)"
-    else
-      echo "resubmitting (chain $((CHAIN + 1)) of ${WM_MAX_CHAIN:-8}); to stop the chain: touch \$WM_ROOT/STOP"
-      WM_CHAIN=$((CHAIN + 1)) WM_DEPENDENCY="afterany:$SLURM_JOB_ID" bash "$REPO/promptset/job/submit.sh" "$@" || true
-    fi
-  else
+  if [[ -e "${WM_ROOT:-/nonexistent}/STOP" ]]; then
+    echo "not resubmitting: $WM_ROOT/STOP exists (delete it to allow resubmission again)"
+  elif [[ $CHAIN -ge ${WM_MAX_CHAIN:-8} ]]; then
     echo "not resubmitting: WM_MAX_CHAIN (${WM_MAX_CHAIN:-8}) reached; submit again by hand to continue"
+  else
+    echo "requeueing job $SLURM_JOB_ID (restart $((CHAIN + 1)) of ${WM_MAX_CHAIN:-8}); to stop: touch \$WM_ROOT/STOP"
+    if scontrol requeue "$SLURM_JOB_ID"; then
+      exit "$CODE"
+    fi
+    echo "scontrol requeue refused; submitting a new job instead"
+    if ! WM_CHAIN=$((CHAIN + 1)) WM_DEPENDENCY="afterany:$SLURM_JOB_ID" bash "$REPO/promptset/job/submit.sh" "$@"; then
+      echo "=================================================================="
+      echo "== RESUBMIT FAILED: the dump was NOT queued again (see the sbatch error above;"
+      echo "== QOSMaxSubmitJobPerUserLimit = too many jobs on this account)."
+      echo "== Resume by hand once a slot is free, with the same command:"
+      echo "==   bash promptset/job/submit.sh $*"
+      echo "=================================================================="
+    fi
   fi
 fi
 exit "$CODE"

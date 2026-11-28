@@ -376,7 +376,8 @@ class Runner:
         self.model, self.tok, self.device, self.cfg, self.attempt = model, tok, device, cfg, attempt
         self.stop = eos_ids(tok, model)
         self.sha = config_sha(cfg)
-        self.wm_config = PortableSynthIDConfig.from_watermark_config(cfg.watermark)
+        gen = cfg.generation
+        self.wm_config = PortableSynthIDConfig.from_watermark_config(cfg.watermark, gen.top_k if gen.do_sample else None)
 
     @torch.no_grad()
     def generate(self, batch: list[Request]) -> list[dict[str, Any]]:
@@ -402,6 +403,7 @@ class Runner:
             torch.cuda.synchronize()
         dt = time.perf_counter() - t0
         new = out[:, enc["input_ids"].shape[1]:].cpu().tolist()
+        steps = max((len(s) for s in new), default=0)
         now = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
         rows = []
         for req, seq in zip(batch, new):
@@ -414,6 +416,7 @@ class Runner:
                 batch_size=len(batch), prompt_tokens=req.prompt_len,
                 max_new_tokens_effective=req.max_new_tokens, min_new_tokens_effective=req.min_new_tokens,
                 model_id=self.cfg.model.model_id, config_sha=self.sha, seconds=round(dt, 3), gen_time_utc=now,
+                batch_steps=steps,
             )
             rows.append(rec)
         return rows
@@ -535,6 +538,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             eta = elapsed / stats["rows"] * (len(reqs) - stats["rows"])
             log(f"[{stats['rows']}/{len(reqs)}] batch rows={len(recs)} prompt<={b[0].prompt_len} "
                 f"max_new={b[0].max_new_tokens} new_tok={ntok} eos={n_eos}/{len(recs)} {dt:.1f}s "
+                f"steps={recs[0].get('batch_steps', 0)} {1000 * dt / max(recs[0].get('batch_steps', 0), 1):.0f} ms/step "
                 f"{ntok / max(dt, 1e-9):.0f} tok/s | total {stats['tokens'] / max(elapsed, 1e-9):.0f} tok/s, "
                 f"ETA {eta / 60:.1f} min")
 
