@@ -11,7 +11,8 @@
 # WM_TIME (default 23:50:00, under the 1-day limit of gpu_h200_8), WM_JOBNAME (default ashutosh; log
 # logs/<name>.<jobid>.out), WM_QOS, WM_MAIL (address for job mails;
 # default: the first line of ~/wm/mail, kept out of the public repo), WM_MAIL_TYPE (default BEGIN,END,FAIL,REQUEUE),
-# WM_DEPENDENCY (sbatch --dependency value), WM_MAX_CPUS / WM_MAX_MEM_GB (per-user QoS caps, default 12 / 300),
+# WM_DEPENDENCY (sbatch --dependency value), WM_CPUS_PER_GPU (default 4, the H200 limit),
+# WM_MAX_CPUS / WM_MAX_MEM_GB (per-user QoS caps, default 12 / 300),
 # WM_TOKEN_BUDGET (H200 only, default 250000), WM_TEST_ONLY=1 (sbatch --test-only). The job resubmits itself after a time limit (run_study.sh,
 # WM_MAX_CHAIN times); a finished dump does nothing on a resubmission.
 set -euo pipefail
@@ -37,7 +38,8 @@ JOBNAME="${WM_JOBNAME:-ashutosh}"                # shared account: the name show
 # QoS per user (sacctmgr show qos): 2 GPUs, 2 jobs, and on H100/H200 12 CPUs and 300G across all running jobs.
 # The GPU request stays generic (gpu:N): the typed H100 name is capped at 1 GPU.
 MAX_CPUS="${WM_MAX_CPUS:-12}"; MAX_MEM="${WM_MAX_MEM_GB:-300}"
-CPUS=$(( GPUS * 6 )); (( CPUS > MAX_CPUS )) && CPUS=$MAX_CPUS
+# Sharanga also allows at most 4 CPUs per H200 GPU (sbatch refuses more); 4 per GPU is used everywhere.
+CPUS=$(( GPUS * ${WM_CPUS_PER_GPU:-4} )); (( CPUS > MAX_CPUS )) && CPUS=$MAX_CPUS
 MEM=$(( GPUS * 48 )); (( MEM > MAX_MEM )) && MEM=$MAX_MEM   # each generation process loads the weights through CPU RAM
 MEM="${MEM}G"
 extra=()

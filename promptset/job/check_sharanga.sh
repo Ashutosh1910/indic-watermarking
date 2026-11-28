@@ -9,7 +9,7 @@
 #SBATCH -p gpu_h200_8
 #SBATCH --qos=qos_gpu_h200
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=4
 #SBATCH --mem=96G
 #SBATCH --time=01:30:00
 #SBATCH --job-name=ashutosh-check
