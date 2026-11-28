@@ -29,9 +29,15 @@ from .config import Config, GenerationConfig, ModelConfig, WatermarkConfig
 # --------------------------------------------------------------------------- processor
 
 
-def build_processor(wm: WatermarkConfig, device: str | torch.device = "cpu") -> SynthIDTextWatermarkLogitsProcessor:
-    """transformers' SynthID logits processor with a device-independent sampling table."""
-    proc = SynthIDTextWatermarkLogitsProcessor(
+def build_processor(wm: WatermarkConfig, device: str | torch.device = "cpu",
+                    candidate_k: int | None = None) -> SynthIDTextWatermarkLogitsProcessor:
+    """transformers' SynthID logits processor with a device-independent sampling table.
+
+    ``candidate_k``: compute the watermark only over the top-k scores (TopKSynthIDLogitsProcessor); use the
+    sampling top_k, after which every other token already has probability 0. None = the stock processor.
+    """
+    cls = TopKSynthIDLogitsProcessor if candidate_k else SynthIDTextWatermarkLogitsProcessor
+    proc = cls(
         ngram_len=wm.ngram_len,
         keys=list(wm.keys),
         sampling_table_size=wm.sampling_table_size,
@@ -40,12 +46,54 @@ def build_processor(wm: WatermarkConfig, device: str | torch.device = "cpu") -> 
         device=torch.device("cpu"),
         skip_first_ngram_calls=wm.skip_first_ngram_calls,
     )
+    if candidate_k:
+        proc.candidate_k = int(candidate_k)
     device = torch.device(device)
     if device.type != "cpu":
         proc.sampling_table = proc.sampling_table.to(device)
         proc.keys = proc.keys.to(device)
         proc.device = device
     return proc
+
+
+class TopKSynthIDLogitsProcessor(SynthIDTextWatermarkLogitsProcessor):
+    """transformers' SynthID processor, computing g-values only for the ``candidate_k`` highest scores.
+
+    transformers runs the watermark after temperature / top-k / top-p, so every token outside the top-k
+    already has score -inf and probability 0 there; the stock processor still hashes all ~152k vocab
+    entries x depth (30) keys at every step ([batch, vocab, depth] int64 tensors). The tournament update only
+    mixes tokens with probability > 0, so restricting it to the top-k candidates gives the same distribution
+    (up to float summation order) at a fraction of the cost. Tokens outside the candidates get the same
+    value the stock processor gives them (finfo.min). Detection is unchanged (it scores the chosen tokens).
+    ``candidate_k`` None (or >= vocab) falls back to the stock code.
+    """
+
+    candidate_k: int | None = None
+
+    def __call__(self, input_ids: torch.LongTensor, scores: torch.Tensor) -> torch.Tensor:
+        k = self.candidate_k
+        batch_size, vocab_size = scores.shape
+        if not k or k >= vocab_size or self.debug_mode:
+            return super().__call__(input_ids, scores)
+        self._check_input_ids_shape(input_ids)
+        if self.state is None:
+            self._init_state(batch_size)
+        else:
+            self.state.context = torch.concat((self.state.context, input_ids[:, -1:]), dim=1)[:, 1:]
+        self.state.num_calls += 1
+        if self.skip_first_ngram_calls and self.state.num_calls < self.ngram_len:
+            return scores
+        top_scores, top_idx = torch.topk(scores, k, dim=1)
+        ngram_keys, hash_result_with_just_context = self._compute_keys(self.state.context, top_idx)
+        g_values = self.sample_g_values(ngram_keys)
+        top_updated = self.update_scores(top_scores, g_values)
+        updated_scores = torch.full_like(scores, torch.finfo(top_updated.dtype).min)
+        updated_scores.scatter_(1, top_idx, top_updated)
+        hash_result_with_just_context = hash_result_with_just_context[:, None]
+        is_repeated_context = (self.state.context_history == hash_result_with_just_context).any(dim=1, keepdim=True)
+        self.state.context_history = torch.concat(
+            (hash_result_with_just_context, self.state.context_history), dim=1)[:, :-1]
+        return torch.where(is_repeated_context, input=scores, other=updated_scores)
 
 
 class PortableSynthIDConfig(SynthIDTextWatermarkingConfig):
@@ -56,8 +104,9 @@ class PortableSynthIDConfig(SynthIDTextWatermarkingConfig):
     """
 
     @classmethod
-    def from_watermark_config(cls, wm: WatermarkConfig) -> "PortableSynthIDConfig":
-        return cls(
+    def from_watermark_config(cls, wm: WatermarkConfig, candidate_k: int | None = None) -> "PortableSynthIDConfig":
+        """``candidate_k``: the sampling top_k (watermark only the top-k candidates, TopKSynthIDLogitsProcessor)."""
+        cfg = cls(
             ngram_len=wm.ngram_len,
             keys=list(wm.keys),
             context_history_size=wm.context_history_size,
@@ -65,6 +114,8 @@ class PortableSynthIDConfig(SynthIDTextWatermarkingConfig):
             sampling_table_size=wm.sampling_table_size,
             skip_first_ngram_calls=wm.skip_first_ngram_calls,
         )
+        cfg.candidate_k = candidate_k
+        return cfg
 
     def _as_watermark_config(self) -> WatermarkConfig:
         return WatermarkConfig(
@@ -77,7 +128,7 @@ class PortableSynthIDConfig(SynthIDTextWatermarkingConfig):
         )
 
     def construct_processor(self, vocab_size: int, device) -> SynthIDTextWatermarkLogitsProcessor:
-        proc = build_processor(self._as_watermark_config(), device)
+        proc = build_processor(self._as_watermark_config(), device, getattr(self, "candidate_k", None))
         proc.debug_mode = self.debug_mode
         return proc
 
@@ -118,8 +169,12 @@ def load_model(mc: ModelConfig):
     device = resolve_device(mc.device)
     dtype = resolve_dtype(mc.dtype, device)
     tok = load_tokenizer(mc.model_id)
-    model = AutoModelForCausalLM.from_pretrained(mc.model_id, dtype=dtype, low_cpu_mem_usage=True)
-    model.to(device).eval()
+    if device.type == "cuda":   # stream the weights straight to the GPU (no full copy in CPU RAM per process)
+        model = AutoModelForCausalLM.from_pretrained(mc.model_id, dtype=dtype, device_map={"": device.index or 0})
+    else:
+        model = AutoModelForCausalLM.from_pretrained(mc.model_id, dtype=dtype, low_cpu_mem_usage=True)
+        model.to(device)
+    model.eval()
     return model, tok, device
 
 
@@ -156,7 +211,8 @@ class WatermarkedGenerator:
 
     @property
     def watermarking_config(self) -> PortableSynthIDConfig:
-        return PortableSynthIDConfig.from_watermark_config(self.cfg.watermark)
+        gen = self.cfg.generation
+        return PortableSynthIDConfig.from_watermark_config(self.cfg.watermark, gen.top_k if gen.do_sample else None)
 
     @torch.no_grad()
     def generate(self, prompts: str | list[str], watermark: bool = True) -> list[Generation]:

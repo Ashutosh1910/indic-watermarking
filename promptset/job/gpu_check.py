@@ -39,6 +39,9 @@ def main() -> int:
     gen = WatermarkedGenerator(cfg)
     print(f"model {cfg.model.model_id} loaded in {time.perf_counter() - t0:.0f} s on {gen.device}")
     ver = SynthIDVerifier(cfg.watermark, gen.tokenizer, cfg.detection)
+    cfg.generation.max_new_tokens = 8          # warm-up (CUDA init, kernel choice), so the timings below are real
+    gen.generate([PROMPTS["en"]], watermark=True)
+    cfg.generation.max_new_tokens = args.tokens
     ok = True
     for lang, prompt in PROMPTS.items():
         torch.cuda.synchronize()
