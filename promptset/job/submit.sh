@@ -44,7 +44,12 @@ MEM=$(( GPUS * 48 )); (( MEM > MAX_MEM )) && MEM=$MAX_MEM   # each generation pr
 MEM="${MEM}G"
 extra=()
 # 141 GB cards: bigger batches (not added twice: a resubmission passes the first job's arguments again)
-[[ "$P" == gpu_h200_8 && " $* " != *"generate.token_budget="* ]] && extra=(--set "generate.token_budget=${WM_TOKEN_BUDGET:-250000}")
+# Bench (job 475661, H200, 32 rows x 6.5k tokens): 88 GiB peak, 625 tok/s; the budget bounds memory, so 64 rows
+# only happen when rows are short (generation phase, ~2.3k tokens each).
+if [[ "$P" == gpu_h200_8 ]]; then
+  if [[ " $* " != *"generate.token_budget="* ]]; then extra+=(--set "generate.token_budget=${WM_TOKEN_BUDGET:-250000}"); fi
+  if [[ " $* " != *"generate.batch_size="* ]]; then extra+=(--set "generate.batch_size=${WM_BATCH_SIZE:-64}"); fi
+fi
 mkdir -p "$REPO/logs"
 args=(-p "$P" --gres="gpu:$GPUS" --cpus-per-task="$CPUS" --mem="$MEM" --time="$TIME" --requeue --open-mode=append
       --job-name="$JOBNAME" --output="$REPO/logs/$JOBNAME.%j.out" --signal=B:TERM@900

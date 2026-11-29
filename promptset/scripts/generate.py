@@ -86,6 +86,9 @@ DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "generation
 class BatchingConfig:
     batch_size: int = 32        # hard cap on rows per generate() call
     token_budget: int = 160_000  # batch_size * (longest prompt + max_new_tokens) <= token_budget
+    # Rows whose max_new_tokens is at least merge_ratio x the batch's largest share a batch (each row is still
+    # cut at its own max_new_tokens). 1.0 = only equal max_new_tokens (the old rule, many small batches).
+    merge_ratio: float = 0.5
 
 
 def load_run_config(path: str | Path | None, overrides: dict[str, Any] | None = None) -> tuple[Config, BatchingConfig]:
@@ -109,6 +112,8 @@ def load_run_config(path: str | Path | None, overrides: dict[str, Any] | None = 
     batching = BatchingConfig(**batching_raw)
     if batching.batch_size < 1 or batching.token_budget < 1:
         raise ValueError("batching.batch_size and batching.token_budget must be >= 1")
+    if not 0 < batching.merge_ratio <= 1:
+        raise ValueError("batching.merge_ratio must be in (0, 1]")
     return _build_synthid_config(raw), batching
 
 
@@ -291,23 +296,32 @@ def build_requests(rows: Sequence[dict[str, Any]], tok, cfg: Config, attempt: in
     return reqs
 
 
-def plan_batches(reqs: Sequence[Request], batch_size: int, token_budget: int) -> list[list[Request]]:
-    """Group by (max_new_tokens, min_new_tokens, watermark), largest max_new_tokens first; inside a group
-    sort by prompt length (longest first) and cut greedily so that
-    ``len(batch) * (longest prompt in batch + max_new_tokens) <= token_budget`` and ``len(batch) <= batch_size``
-    (a single row always forms a batch, even over budget)."""
-    groups: dict[tuple[int, int, bool], list[Request]] = {}
+def plan_batches(reqs: Sequence[Request], batch_size: int, token_budget: int,
+                 merge_ratio: float = 1.0) -> list[list[Request]]:
+    """Group by (min_new_tokens, watermark); inside a group sort by max_new_tokens, then prompt length (both
+    longest first), and cut greedily. A batch takes the next row while ``len(batch) <= batch_size``,
+    ``len(batch) * (longest prompt in batch + the batch's max_new_tokens) <= token_budget`` and the row's
+    max_new_tokens is at least ``merge_ratio`` x the batch's (its first row's). The batch generates up to its
+    largest max_new_tokens and each row is cut at its own afterwards (Runner.generate), which gives the same
+    row as a batch of its own max_new_tokens: most rows stop at EOS long before. ``merge_ratio`` 1.0 keeps
+    only equal max_new_tokens together. A single row always forms a batch, even over budget."""
+    groups: dict[tuple[int, bool], list[Request]] = {}
     for r in reqs:
-        groups.setdefault((r.max_new_tokens, r.min_new_tokens or 0, r.watermark), []).append(r)
+        groups.setdefault((r.min_new_tokens or 0, r.watermark), []).append(r)
     batches: list[list[Request]] = []
-    for key in sorted(groups, key=lambda k: (-k[0], -k[1], not k[2])):
-        g = sorted(groups[key], key=lambda r: (-r.prompt_len, r.id))
+    for key in sorted(groups, key=lambda k: (-k[0], not k[1])):
+        g = sorted(groups[key], key=lambda r: (-r.max_new_tokens, -r.prompt_len, r.id))
         i = 0
         while i < len(g):
-            per_row = g[i].prompt_len + key[0]
-            cap = max(1, min(batch_size, token_budget // per_row))
-            batches.append(g[i:i + cap])
-            i += cap
+            mnt, longest, j = g[i].max_new_tokens, g[i].prompt_len, i + 1
+            while j < len(g) and j - i < batch_size and g[j].max_new_tokens >= merge_ratio * mnt:
+                lp = max(longest, g[j].prompt_len)
+                if (j - i + 1) * (lp + mnt) > token_budget:
+                    break
+                longest, j = lp, j + 1
+            batches.append(g[i:j])
+            i = j
+    batches.sort(key=lambda b: -b[0].max_new_tokens)          # longest first, as before
     return batches
 
 
@@ -383,13 +397,13 @@ class Runner:
     def generate(self, batch: list[Request]) -> list[dict[str, Any]]:
         gen = self.cfg.generation
         first = batch[0]
-        assert all((r.max_new_tokens, r.min_new_tokens, r.watermark) ==
-                   (first.max_new_tokens, first.min_new_tokens, first.watermark) for r in batch)
+        assert all((r.min_new_tokens, r.watermark) == (first.min_new_tokens, first.watermark) for r in batch)
+        batch_max_new = max(r.max_new_tokens for r in batch)
         seed = batch_seed(batch, self.attempt)
         torch.manual_seed(seed)
         enc = self.tok([r.prompt_text for r in batch], return_tensors="pt", padding=True,
                        add_special_tokens=False).to(self.device)
-        kwargs: dict[str, Any] = dict(max_new_tokens=first.max_new_tokens, do_sample=gen.do_sample,
+        kwargs: dict[str, Any] = dict(max_new_tokens=batch_max_new, do_sample=gen.do_sample,
                                       pad_token_id=self.tok.pad_token_id, eos_token_id=sorted(self.stop))
         if first.min_new_tokens:
             kwargs["min_new_tokens"] = first.min_new_tokens
@@ -407,7 +421,7 @@ class Runner:
         now = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
         rows = []
         for req, seq in zip(batch, new):
-            ids, finish = cut_at_eos(seq, self.stop)
+            ids, finish = cut_at_eos(seq[:req.max_new_tokens], self.stop)   # each row at its own limit
             text, had_think = strip_think(self.tok.decode(ids, skip_special_tokens=True))
             rec = dict(req.row)
             rec.update(
@@ -416,7 +430,7 @@ class Runner:
                 batch_size=len(batch), prompt_tokens=req.prompt_len,
                 max_new_tokens_effective=req.max_new_tokens, min_new_tokens_effective=req.min_new_tokens,
                 model_id=self.cfg.model.model_id, config_sha=self.sha, seconds=round(dt, 3), gen_time_utc=now,
-                batch_steps=steps,
+                batch_steps=steps, batch_max_new_tokens=batch_max_new,
             )
             rows.append(rec)
         return rows
@@ -504,13 +518,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         model, tok, device = load_model(cfg.model)
         tok.padding_side = "left"
     reqs = build_requests(todo, tok, cfg, args.attempt, args.no_watermark)
-    batches = plan_batches(reqs, batching.batch_size, batching.token_budget)
-    planned = sum(len(b) * (b[0].prompt_len + b[0].max_new_tokens) for b in batches)
+    batches = plan_batches(reqs, batching.batch_size, batching.token_budget, batching.merge_ratio)
+    planned = sum(len(b) * (max(r.prompt_len for r in b) + b[0].max_new_tokens) for b in batches)
     log(f"{len(batches)} batches (batch_size<={batching.batch_size}, token_budget={batching.token_budget}); "
         f"padded token slots {planned:,}; watermark rows {sum(r.watermark for r in reqs)}/{len(reqs)}")
     if args.dry_run:
         for i, b in enumerate(batches):
-            log(f"  batch {i}: rows={len(b)} prompt_len<={b[0].prompt_len} max_new={b[0].max_new_tokens} "
+            log(f"  batch {i}: rows={len(b)} prompt_len<={max(r.prompt_len for r in b)} max_new={b[0].max_new_tokens} "
                 f"min_new={b[0].min_new_tokens} wm={b[0].watermark}")
         return 0
 
@@ -536,7 +550,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             n_eos = sum(r["finish_reason"] == "eos" for r in recs)
             elapsed = time.perf_counter() - t_start
             eta = elapsed / stats["rows"] * (len(reqs) - stats["rows"])
-            log(f"[{stats['rows']}/{len(reqs)}] batch rows={len(recs)} prompt<={b[0].prompt_len} "
+            log(f"[{stats['rows']}/{len(reqs)}] batch rows={len(recs)} prompt<={max(r.prompt_len for r in b)} "
                 f"max_new={b[0].max_new_tokens} new_tok={ntok} eos={n_eos}/{len(recs)} {dt:.1f}s "
                 f"steps={recs[0].get('batch_steps', 0)} {1000 * dt / max(recs[0].get('batch_steps', 0), 1):.0f} ms/step "
                 f"{ntok / max(dt, 1e-9):.0f} tok/s | total {stats['tokens'] / max(elapsed, 1e-9):.0f} tok/s, "

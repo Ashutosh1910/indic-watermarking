@@ -254,7 +254,7 @@ def test_plan_batches_groups_and_budget():
     batches = plan_batches(reqs, batch_size=4, token_budget=6500)
     assert sorted(r.id for b in batches for r in b) == sorted(r.id for r in reqs)
     for b in batches:
-        assert len({(r.max_new_tokens, r.min_new_tokens, r.watermark) for r in b}) == 1
+        assert len({(r.max_new_tokens, r.min_new_tokens, r.watermark) for r in b}) == 1   # merge_ratio 1.0
         assert len(b) <= 4
         longest = max(r.prompt_len for r in b)
         assert b[0].prompt_len == longest
@@ -262,6 +262,15 @@ def test_plan_batches_groups_and_budget():
     assert [b[0].max_new_tokens for b in batches] == sorted((b[0].max_new_tokens for b in batches), reverse=True)
     # one row over budget still forms a batch of 1
     assert plan_batches([_req(0, 10_000, 2000)], 4, 100)[0][0].id == "0"
+
+
+def test_plan_batches_merges_close_max_new():
+    reqs = [_req(i, 100, m) for i, m in enumerate([2048, 1792, 1536, 1280, 1024, 768, 512, 256])]
+    batches = plan_batches(reqs, batch_size=8, token_budget=10**6, merge_ratio=0.5)
+    assert [[r.max_new_tokens for r in b] for b in batches] == [[2048, 1792, 1536, 1280, 1024], [768, 512], [256]]
+    tight = plan_batches(reqs, batch_size=8, token_budget=3 * (100 + 2048), merge_ratio=0.5)
+    assert all(len(b) * (max(r.prompt_len for r in b) + b[0].max_new_tokens) <= 3 * 2148 for b in tight)
+    assert sorted(r.id for b in tight for r in b) == sorted(r.id for r in reqs)
 
 
 def test_oom_halves_batch_and_lowers_cap():
