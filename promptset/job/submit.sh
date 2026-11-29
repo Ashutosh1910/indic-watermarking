@@ -40,7 +40,9 @@ JOBNAME="${WM_JOBNAME:-ashutosh}"                # shared account: the name show
 MAX_CPUS="${WM_MAX_CPUS:-12}"; MAX_MEM="${WM_MAX_MEM_GB:-300}"
 # Sharanga also allows at most 4 CPUs per H200 GPU (sbatch refuses more); 4 per GPU is used everywhere.
 CPUS=$(( GPUS * ${WM_CPUS_PER_GPU:-4} )); (( CPUS > MAX_CPUS )) && CPUS=$MAX_CPUS
-MEM=$(( GPUS * 48 )); (( MEM > MAX_MEM )) && MEM=$MAX_MEM   # each generation process loads the weights through CPU RAM
+# RAM per GPU: generation itself needs ~30 GB per process, but scoring the full run's ~75k passages
+# (with per-token details) needs more; the QoS caps the total at WM_MAX_MEM_GB.
+MEM=$(( GPUS * ${WM_MEM_PER_GPU_GB:-80} )); (( MEM > MAX_MEM )) && MEM=$MAX_MEM
 MEM="${MEM}G"
 extra=()
 # 141 GB cards: bigger batches (not added twice: a resubmission passes the first job's arguments again)

@@ -39,7 +39,7 @@ import statistics
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Iterator, Sequence
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import add_synthid_to_path, log, md_table, read_jsonl_files, sibling, write_jsonl  # noqa: E402
@@ -159,13 +159,16 @@ def _work(job: tuple) -> dict[str, Any]:
 
 
 def run_parallel(jobs: list[tuple], workers: int, config: str, tokenizer: str, overrides: dict[str, Any],
-                 verifier: SynthIDVerifier) -> list[dict[str, Any]]:
+                 verifier: SynthIDVerifier) -> Iterator[dict[str, Any]]:
+    """Results in job order, one at a time (the caller streams them: per-token details of a full run do not
+    fit in RAM as Python lists)."""
     if workers <= 1 or len(jobs) < 2 * workers:
         _W["v"] = verifier
-        return [_work(j) for j in jobs]
+        yield from (_work(j) for j in jobs)
+        return
     ctx = mp.get_context("spawn")
     with ctx.Pool(workers, initializer=_init_worker, initargs=(config, tokenizer, overrides)) as pool:
-        return list(pool.imap(_work, jobs, chunksize=max(1, min(64, len(jobs) // (workers * 8)))))
+        yield from pool.imap(_work, jobs, chunksize=max(1, min(64, len(jobs) // (workers * 8))))
 
 
 def summarize(scored: Sequence[dict[str, Any]], group_keys: Sequence[str]) -> list[dict[str, Any]]:
@@ -238,18 +241,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.details:
         jobs += [("details", r, args.field, False, None, tags)
                  for r in detail_groups(rows, args.field, args.include_rejected)]
+    del rows                                     # the jobs keep what is scored
     results = run_parallel(jobs, args.workers, args.config, tok_name, overrides, verifier)
-    scored, details = results[:n_score], results[n_score:]
+    scored = [next(results) for _ in range(n_score)]  # small records; details are streamed to disk below
     out = Path(args.out)
     write_jsonl(out, scored)
     if args.details:
         dp = Path(args.details)
         dp.parent.mkdir(parents=True, exist_ok=True)
         opener = gzip.open if dp.suffix == ".gz" else open
-        with opener(dp, "wt", encoding="utf-8") as fh:
-            for d in details:
+        tmp = dp.with_name(dp.name + ".partial")
+        n_det = 0
+        with opener(tmp, "wt", encoding="utf-8") as fh:
+            for d in results:
                 fh.write(json.dumps(d, ensure_ascii=False) + "\n")
-        log(f"wrote {dp} ({len(details)} texts)")
+                n_det += 1
+        tmp.replace(dp)
+        log(f"wrote {dp} ({n_det} texts)")
+    else:
+        for _ in results:
+            pass
     group_keys = [k for k in args.group_by.split(",") if k]
     summary = summarize(scored, group_keys)
     sibling(out, ".summary.json").write_text(json.dumps({

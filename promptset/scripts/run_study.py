@@ -806,7 +806,17 @@ class Job:
 
     def workers(self) -> int:
         w = self.s["detection"].get("workers", "auto")
-        return min(16, os.cpu_count() or 1) if w in (None, "auto") else int(w)
+        if w not in (None, "auto"):
+            return int(w)
+        # the CPUs this job may use (Slurm: --cpus-per-task), not the node's: each worker holds its own
+        # tokenizer and torch (~1-2 GB of RAM)
+        try:
+            n = len(os.sched_getaffinity(0))
+        except AttributeError:  # pragma: no cover  (macOS)
+            n = os.cpu_count() or 1
+        if os.environ.get("SLURM_CPUS_PER_TASK", "").isdigit():
+            n = min(n, int(os.environ["SLURM_CPUS_PER_TASK"]))
+        return max(1, min(8, n))
 
     def score(self, label: str, inputs: list[Path], out: Path, tags: dict[str, str], extra: list[str],
               details: Path | None) -> None:
