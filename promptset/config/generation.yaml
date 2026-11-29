@@ -48,8 +48,12 @@ batching:
   # Rows per batch are also limited by batch_size * (longest_prompt_tokens + max_new_tokens) <= token_budget.
   # The KV cache of Qwen3-14B in bf16 is 160 KiB per token (40 layers x 8 KV heads x 128 dims x 2 x 2 bytes),
   # so 110k tokens ~ 17 GB of KV cache on top of ~30 GB of weights: fits an 80 GB A100/H100 with headroom.
-  # The SynthID processor also allocates several transient [batch, vocab=151936, depth=30] int64 tensors
-  # per decoding step (~1.2 GB each at batch 32), so leave a few GB spare.
+  # The watermark is computed over the top-k candidates only (TopKSynthIDLogitsProcessor), so it adds
+  # almost no memory.
   # 14B needs an 80 GB card for useful batches (on 48 GB: about 30000). For Qwen3-8B, 160000 fits 80 GB.
   # On CUDA OOM a batch is halved and retried automatically.
   token_budget: 110000
+  # Rows with max_new_tokens >= merge_ratio x the batch's largest share a batch, each cut at its own limit.
+  # Decoding steps cost about the same for 1 or 25 rows, so fuller batches are much faster (pilot: 1 row
+  # ~50 tok/s, 25 rows ~340 tok/s). 1.0 = only equal max_new_tokens per batch.
+  merge_ratio: 0.5

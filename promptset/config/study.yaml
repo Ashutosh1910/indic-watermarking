@@ -67,7 +67,7 @@ streams:
 # new seed (attempt 1, 2, ...), up to max_attempts extra attempts. Ids still failing are written to
 # dump/failures/dropped.<stream>.jsonl. Per cutoff the first accepted attempt is used.
 regen:
-  max_attempts: 3
+  max_attempts: 1           # pilot: a retry rarely reaches the missed cutoff (ctrl 20 -> 19 after the 3rd), so 1 retry
   reasons: [too_short, no_sentence_end, empty]
 
 # Human text, trimmed with the same rule at every cutoff of promptset.yaml and scored with the same keys
