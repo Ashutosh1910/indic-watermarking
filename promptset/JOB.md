@@ -38,7 +38,7 @@ squeue -u $USER -n ashutosh; tail -f logs/ashutosh.<jobid>.out
   `WM_GPUS=1` changes it; the dump resumes with any count. Others: `WM_PARTITION=gpu_h100_4` (H100 80 GB) or
   `WM_PARTITION=gpu_a100_8` (A100 80 GB). One node per job.
 * **QoS limits** (`sacctmgr show qos qos_gpu_h200 format=Name,MaxTRESPU%30,MaxJobsPU -p`): per user 2 GPUs and 2
-  running jobs; on H100 and H200 also 12 CPUs and 300G in total. `submit.sh` asks for 4 CPUs and 48G per GPU (Sharanga
+  running jobs; on H100 and H200 also 12 CPUs and 300G in total. `submit.sh` asks for 4 CPUs and 80G per GPU (`WM_MEM_PER_GPU_GB`) (Sharanga
   refuses more than 4 CPUs per H200 GPU; `WM_CPUS_PER_GPU` changes it), at most 12 CPUs (`WM_MAX_CPUS`) and 300G, with the generic `gpu:N` request (the typed H100 name is capped at 1 GPU). A job
   that would go over waits with `QOSMax...PerUser`; to queue the study behind the check job, use
   `WM_DEPENDENCY=afterok:<check jobid>`.
