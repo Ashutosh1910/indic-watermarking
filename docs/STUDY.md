@@ -1,6 +1,6 @@
 # The study: SynthID-Text watermark strength in Hindi vs English
 
-This is the one-file account of the study: the question, the data, how texts were made and cut to length,
+This is the one-file account of the study (the reasons behind each choice are in [`DECISIONS.md`](DECISIONS.md)): the question, the data, how texts were made and cut to length,
 what was measured, how the main run was done, and what it found. Every number here comes from a file in
 [`results/main/`](../results/main/) and names it, so you can check it. Details of each step live in the
 `promptset/` docs linked from each section.
@@ -120,7 +120,8 @@ Both on Sharanga with one command each, `bash promptset/job/submit.sh --dump dum
 PR #18 lowered host memory (80 GB per GPU, streamed scoring) so the main run's scoring fit. The main run
 finished in one job, 2026-11-29 02:09 to 19:44 UTC, about 17.5 h from generation to analysis
 (`dump/main/job_runs.jsonl`).
-How to run it yourself: [`promptset/JOB.md`](../promptset/JOB.md).
+How to run it yourself: [`promptset/JOB.md`](../promptset/JOB.md). Why each step is the way it is (Sharanga
+settings, speedups, retries, pilots, the out-of-memory fix): [`DECISIONS.md`](DECISIONS.md).
 
 ## Main-run results
 

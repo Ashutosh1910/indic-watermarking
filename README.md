@@ -6,7 +6,8 @@ proofreading a human text) and with **text length** (in words and in tokens), fo
 English, with false-positive checks on human Hindi and English prose.
 
 **Start here: [`docs/STUDY.md`](docs/STUDY.md)**, the full write-up of the question, data, method, how it was
-run and the results. Working on the repo with an AI agent? See [`AGENTS.md`](AGENTS.md).
+run and the results. **Why** each choice was made, from the first question to the GPU server and the
+release: [`docs/DECISIONS.md`](docs/DECISIONS.md). Working on the repo with an AI agent? See [`AGENTS.md`](AGENTS.md).
 
 ## Main result in brief
 
@@ -28,7 +29,7 @@ language):
 
 | folder | what |
 |---|---|
-| [`docs/`](docs/) | [`STUDY.md`](docs/STUDY.md): the study write-up |
+| [`docs/`](docs/) | [`STUDY.md`](docs/STUDY.md): the study write-up; [`DECISIONS.md`](docs/DECISIONS.md): every decision and why |
 | [`results/main/`](results/main/) | main-run tables, analysis and figures (no text, no keys) |
 | [`promptset/`](promptset/) | the study pipeline: prompt set, edit levels, the GPU job, trimming, scoring, analysis |
 | [`synthid/`](synthid/) | SynthID-Text generation and verification library + `python -m demo` CLI |
@@ -41,6 +42,7 @@ language):
 | I want to... | read |
 |---|---|
 | understand the study and results | [`docs/STUDY.md`](docs/STUDY.md) |
+| know why something was done this way | [`docs/DECISIONS.md`](docs/DECISIONS.md) |
 | see how prompts were sourced, selected and translated | [`promptset/README.md`](promptset/README.md), [`LABELING.md`](promptset/LABELING.md) |
 | see how edit levels and human passages are built | [`promptset/EDIT_LEVELS.md`](promptset/EDIT_LEVELS.md) |
 | run the study on Sharanga or another GPU server | [`promptset/JOB.md`](promptset/JOB.md) |
