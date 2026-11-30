@@ -48,7 +48,7 @@ language):
 | run the study on Sharanga or another GPU server | [`promptset/JOB.md`](promptset/JOB.md) |
 | run single steps by hand (generate, trim, verify) | [`promptset/GPU_RUNBOOK.md`](promptset/GPU_RUNBOOK.md) |
 | understand the analysis tables and metrics | [`promptset/ANALYSIS.md`](promptset/ANALYSIS.md) |
-| work with the full dump | release [`main-run-v1`](https://github.com/Ashutosh1910/indic-watermarking/releases/tag/main-run-v1), layout in [`promptset/JOB.md`](promptset/JOB.md) |
+| work with the full dump (analysis, re-scoring, new cutoffs: CPU only, no re-run) | [`promptset/OFFLINE.md`](promptset/OFFLINE.md); release [`main-run-v1`](https://github.com/Ashutosh1910/indic-watermarking/releases/tag/main-run-v1), layout in [`promptset/JOB.md`](promptset/JOB.md) |
 
 ## Data and licenses
 

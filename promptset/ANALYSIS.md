@@ -4,7 +4,7 @@ The job runs this as its last stage. It reads a `run_study.py` dump and writes `
 only, deterministic (seeded bootstrap), and never writes passage text.
 
 ```bash
-python promptset/scripts/analyze.py dump/main --tokenizer Qwen/Qwen3-14B          # -> dump/main/analysis/
+python promptset/scripts/analyze.py dump/main --out work/analysis     # tokenizer: dump/main/tokenizer (from_dump.py fetch)
 python promptset/scripts/analyze.py dump/main --set bootstrap.reps=200 --set primary.cutoff=800
 ```
 

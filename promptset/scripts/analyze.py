@@ -728,6 +728,25 @@ def load_tokenizer(spec: Any):
     return AutoTokenizer.from_pretrained(str(spec))
 
 
+def resolve_tokenizer(dump_path: str | Path, spec: str | None) -> str | None:
+    """CLI --tokenizer: "auto" = the dump's saved tokenizer (or the run's id), "none" = no tokenizer."""
+    if spec is None or str(spec).lower() in ("", "none"):
+        return None
+    if str(spec).lower() != "auto":
+        return str(spec)
+    from from_dump import tokenizer_spec
+    tok = tokenizer_spec(Path(dump_path))
+    if not (Path(dump_path) / "manifest.json").exists() and not Path(tok).is_dir():
+        return None
+    try:
+        load_tokenizer(tok)
+    except Exception as e:  # noqa: BLE001  (offline, no saved tokenizer)
+        log(f"warning: tokenizer {tok} not loadable ({type(e).__name__}); word-level f only. "
+            "Run from_dump.py fetch or pass --tokenizer DIR")
+        return None
+    return tok
+
+
 def run(dump_path: str | Path, cfg: dict[str, Any] | None = None, tokenizer: Any = None,
         out: str | Path | None = None) -> dict[str, Any]:
     """Analyse one dump. ``tokenizer`` is a tokenizer object, a path / HF id, or None (no token-level f)."""
@@ -796,7 +815,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dump")
     ap.add_argument("--config", default=str(DEFAULT_CONFIG))
-    ap.add_argument("--tokenizer", help="tokenizer dir or HF id (the job's tokenizer); omit for word-level f only")
+    ap.add_argument("--tokenizer", default="auto",
+                    help="tokenizer dir or HF id (the job's tokenizer); default auto = <dump>/tokenizer if saved "
+                         "(from_dump.py fetch), else the run's tokenizer id; 'none' = word-level f only")
     ap.add_argument("--out", help="output directory (default <dump>/analysis)")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a config key")
     args = ap.parse_args(argv)
@@ -804,7 +825,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         log(f"dump not found: {args.dump}")
         return 2
     cfg = load_config(args.config, args.set)
-    res = run(args.dump, cfg, args.tokenizer, args.out)
+    res = run(args.dump, cfg, resolve_tokenizer(args.dump, args.tokenizer), args.out)
     log(f"analysis: {res['n_passages']} passages -> {res['out']} "
         f"({', '.join(f'{k} {len(v)}' for k, v in res['tables'].items())})")
     for n in res["notes"]:

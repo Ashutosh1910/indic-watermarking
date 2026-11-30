@@ -27,6 +27,10 @@ pipeline is `promptset/`; the watermark library is `synthid/`; results of the ma
   are IndicTrans2 output used as produced. Reviews may flag or drop rows, never rewrite them.
 * **Do not hand-edit `results/`.** Regenerate from the dump with `load_dump.py report` and `analyze.py`.
 * Code must not run on Sharanga login nodes; submit with `promptset/job/submit.sh`.
+* **Analysis never re-runs the GPU job.** Everything after generation (trimming, scoring, tables, other cutoffs,
+  masks, f, FPR, diagnostics) is recomputed from the dump with `from_dump.py` / `analyze.py` / `load_dump.py`
+  on CPU (`promptset/OFFLINE.md`). Only new generations or the model's own probabilities need the GPU.
+  Write derived outputs to `work/` (gitignored), not into `dump/main`.
 
 ## Reading results correctly
 
@@ -47,13 +51,22 @@ pipeline is `promptset/`; the watermark library is `synthid/`; results of the ma
 python -m pytest promptset/tests -q
 python -m pytest synthid/tests -q
 
-# get and read the full dump
-gh release download main-run-v1 -R Ashutosh1910/indic-watermarking -p dump_main.tar.gz
-mkdir -p dump && tar -xzf dump_main.tar.gz -C dump
+# get the full dump (+ tokenizer) and prove it reproduces itself (CPU; guide: promptset/OFFLINE.md)
+python promptset/scripts/from_dump.py fetch               # -> dump/main, dump/main/tokenizer (--tokenizer-from DIR offline)
+python promptset/scripts/from_dump.py check dump/main
 python -c "import sys; sys.path.insert(0,'promptset/scripts'); from load_dump import Dump; print(Dump('dump/main').results_df().shape)"
 
-# re-run the analysis with other settings (CPU)
-python promptset/scripts/analyze.py dump/main --tokenizer Qwen/Qwen3-14B --set primary.cutoff=800
+# re-run the analysis with other settings (CPU, 3 min; uses dump/main/tokenizer)
+python promptset/scripts/analyze.py dump/main --out work/analysis --set primary.cutoff=800
+
+# z at other token lengths / without the repetition mask / other detector weights (from saved g-values, seconds)
+python promptset/scripts/from_dump.py rescore dump/main --tokens 100,300 --mask none --out work/x.csv
+# new word/token cutoffs or trimming rule: re-trim + re-score + re-analyse into a derived dump (CPU, ~1 h)
+python promptset/scripts/from_dump.py recut dump/main --out work/recut --words 300,600
+# anomaly checks, one document end to end, scoring new text with the run's keys
+python promptset/scripts/from_dump.py diagnose dump/main --out work/diag
+python promptset/scripts/from_dump.py show dump/main <id>
+python promptset/scripts/from_dump.py score dump/main my_edit.txt
 
 # run the study (GPU server): see promptset/JOB.md
 ```
@@ -68,5 +81,6 @@ python promptset/scripts/analyze.py dump/main --tokenizer Qwen/Qwen3-14B --set p
 | `promptset/config/analysis.yaml` | bootstrap, primary comparison, f bins |
 | `promptset/scripts/run_study.py` | one command from prompts to an analysed dump |
 | `promptset/scripts/{generate,trim,analyze,load_dump}.py` | the stages and the dump reader |
+| `promptset/scripts/from_dump.py`, `promptset/OFFLINE.md` | CPU analysis from the dump: fetch, check, rescore, recut, diagnose, show, score |
 | `promptset/job/` | Sharanga and generic GPU setup, submit, precheck |
 | `promptset/data/G_prompts.jsonl` | the 473 prompt pairs (946 rows) |

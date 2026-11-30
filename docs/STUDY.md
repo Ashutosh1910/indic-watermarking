@@ -206,7 +206,8 @@ measured.)
 
 ## Anomalies we checked (not bugs)
 
-A diagnostic on the raw generations confirmed these; they come from the data, not the pipeline
+A diagnostic on the raw generations confirmed these (rerun it with `from_dump.py diagnose`, tables in its
+`raw_vs_passage.csv`, `survivorship.csv`, `copying.csv`); they come from the data, not the pipeline
 (`analysis/retok.csv` also shows text z and sampled-ids z agree for every level).
 
 * **Long L3/L4 edits mostly copy the source**, in both languages: at 1,200 words L4 strength drops to 0.007
@@ -232,6 +233,7 @@ A diagnostic on the raw generations confirmed these; they come from the data, no
 | Full dump (generations, passages, scores, per-token state, logs) | GitHub release [`main-run-v1`](https://github.com/Ashutosh1910/indic-watermarking/releases/tag/main-run-v1), `dump_main.tar.gz` |
 | Dump layout | [`promptset/JOB.md`](../promptset/JOB.md), "Dump layout" |
 | Loading a dump | `promptset/scripts/load_dump.py` (`Dump("dump/main").results_df()`), see JOB.md "Analysis" |
+| Analysing it without the GPU (fetch, self-check, re-score, new cutoffs, diagnostics) | `promptset/scripts/from_dump.py`, guide [`promptset/OFFLINE.md`](../promptset/OFFLINE.md) |
 | On Sharanga | `/scratch/$USER/wm/indic-watermarking/dump/main`, copy of the results in `~/wm/results/main` |
 
 The release archive contains the main run's watermark keys and human corpus text. The keys are therefore
