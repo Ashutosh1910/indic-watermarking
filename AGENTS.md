@@ -1,7 +1,11 @@
 # Guide for AI agents (and new teammates)
 
 Read [`docs/STUDY.md`](docs/STUDY.md) first: it is the source of truth for what the study is, how it was
-run and what it found. This file covers how to work in the repo.
+run and what it found. Then [`docs/DECISIONS.md`](docs/DECISIONS.md): why every choice was made, so you
+don't undo one by accident. This file covers how to work in the repo.
+
+When you make a new decision that changes the study (data, levels, metrics, model, run settings), add a row to
+`docs/DECISIONS.md` with the reason, and update `docs/STUDY.md` if results change.
 
 ## What the repo is
 
