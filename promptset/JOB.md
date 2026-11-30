@@ -198,7 +198,13 @@ dump/<name>/
                            attempt), missing.<stream>.txt (selected rows never generated)
   logs/                    one log per stage and GPU process
   report.md, results/      summary tables (generation, acceptance, detection rates, human FPR)
+  analysis/                analyze.py output (passages.jsonl, tables, figures)
+  tokenizer/               not written by the job: saved by `from_dump.py fetch` (the run's tokenizer files)
 ```
+
+The job's human inputs (`work/human_pool.jsonl`, `work/edit/human_passages.jsonl`) are not copied into the dump;
+`from_dump.py` rebuilds both exactly (the pool from `data/`, the anchors from the generation rows). Analysing a
+dump needs no GPU: see [`OFFLINE.md`](OFFLINE.md).
 
 The dump contains the watermark keys (`config/`, `gen/*/*.config.yaml`) and corpus text (`trim/human.*`,
 edit prompts in `gen/`). The main run's dump was published as it is, by the owner's choice, as the release

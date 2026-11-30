@@ -28,4 +28,5 @@ Run: Slurm job 476015 on 2 x H200, 2026-11-29 02:09 to 19:44 UTC, code at `16b97
 
 Column definitions: [`promptset/ANALYSIS.md`](../../promptset/ANALYSIS.md). Rebuild any of these from the
 dump with `python promptset/scripts/load_dump.py report dump/main` and
-`python promptset/scripts/analyze.py dump/main --tokenizer Qwen/Qwen3-14B`.
+`python promptset/scripts/analyze.py dump/main` (after `python promptset/scripts/from_dump.py fetch`; the
+analysis tables come out byte-identical). Further analysis without the GPU: [`promptset/OFFLINE.md`](../../promptset/OFFLINE.md).
