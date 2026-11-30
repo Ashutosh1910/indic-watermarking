@@ -1,7 +1,7 @@
 # Edit-level prompt set (L1-L4, C, O, G_title)
 
 `scripts/build_edit_prompts.py` turns **human documents** into model requests at graded levels of AI
-involvement, for the SynthID-Text study (watermarked Qwen3-8B, English vs Hindi). Its rows have the same
+involvement, for the SynthID-Text study (watermarked Qwen3-14B, English vs Hindi; the main run used 200 of the 300 documents per language for L1-L4 and C, see `edit_subsample` in `config/study.yaml`). Its rows have the same
 schema as the G set (`build_promptset.py`), so one `generate.py` run handles everything, and
 `trim.py` / `verify_generations.py` read the outputs unchanged. The base texts come only from our study
 corpora (Hindi: HindiSamay + Samalochan; English: Medium), sampled with the same story/essay mix per
@@ -147,7 +147,8 @@ FILE` (TSV `pair_id<TAB>title`, or JSONL `{"pair_id", "title"}`; an empty title 
 `hindi-aesthetics` (`data/Hindi-Aesthetics-Corpus`) stays registered but is not a study corpus: its
 punctuation was stripped upstream.
 
-**Fetching HindiSamay and Medium.** Their texts are not in this branch: copyright stays with the authors
+**Fetching HindiSamay and Medium.** Since PR #5 (merge of `add-hindi-corpora`) both are on `main` under `data/`, so a
+clone already has them and the steps below are only needed on an older checkout. Originally they were kept off main: copyright stays with the authors
 and their READMEs say not to redistribute them. They live on branch `add-hindi-corpora` (commit
 `2f2abaf`), with a `metadata.csv` and a README each (Medium also has `filter_medium.py`, which rebuilds
 the set from the Hugging Face dump). From the repo root:
