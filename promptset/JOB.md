@@ -85,7 +85,10 @@ squeue -u $USER -n ashutosh; tail -f logs/ashutosh.<jobid>.out
   touches files under `/scratch/$USER/wm` older than 7 days. If no job runs for over a week, run
   `source promptset/job/sharanga.env && wm_refresh` once, or rerun setup (it skips what is there).
 * **Keys.** The first real job creates `~/wm/keys.private.yaml` in your home (private, backed up). Never delete it
-  while dumps of the study exist.
+  while dumps of the study exist. **The keys of the pilot and main runs are public** (release `main-run-v1`
+  contains them). For any new study run, move the old file aside (`mv ~/wm/keys.private.yaml
+  ~/wm/keys.main-run-v1.public.yaml`) so the job makes fresh keys, and write into a new dump; a dump refuses
+  to continue with other keys, so pilot and main stay readable with the old file.
 * **Driver.** The default torch wheel needs a recent NVIDIA driver; the precheck at the start of the job shows it. If torch reports
   no CUDA, rerun setup with `TORCH_INDEX=https://download.pytorch.org/whl/cu124`.
 
@@ -198,7 +201,8 @@ dump/<name>/
 ```
 
 The dump contains the watermark keys (`config/`, `gen/*/*.config.yaml`) and corpus text (`trim/human.*`,
-edit prompts in `gen/`): do not publish it as is.
+edit prompts in `gen/`). The main run's dump was published as it is, by the owner's choice, as the release
+`main-run-v1`, so **its keys are public**: see "Keys" below before starting any new run.
 
 ## Analysis
 

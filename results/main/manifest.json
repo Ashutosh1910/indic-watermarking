@@ -1,0 +1,297 @@
+{
+ "dump": "/scratch/jagatsesh/wm/indic-watermarking/dump/main",
+ "study_file": "promptset/config/study.yaml",
+ "run_config_source": "/scratch/jagatsesh/wm/indic-watermarking/promptset/config/generation.yaml",
+ "config_sha": "e8bbedfc9f3211c9",
+ "model_id": "Qwen/Qwen3-14B",
+ "tokenizer": "Qwen/Qwen3-14B",
+ "gpus_used": [
+  "0",
+  "1"
+ ],
+ "batching": {
+  "batch_size": 64,
+  "token_budget": 250000
+ },
+ "inputs": {
+  "G": {
+   "path": "/scratch/jagatsesh/wm/indic-watermarking/promptset/data/G_prompts.jsonl",
+   "exists": true,
+   "sha256": "5f8836835cf61e850d95ff19b1163287b46c6a6bd58fd88e45a75bc58bc0b6b7",
+   "bytes": 1646049
+  },
+  "edit": {
+   "path": "/scratch/jagatsesh/wm/indic-watermarking/work/edit/edit_prompts.jsonl",
+   "exists": true,
+   "sha256": "a75b510624d8914cb17bee717c5044af086795b2b39e00d86463f268bb056acd",
+   "bytes": 156655490
+  },
+  "human.edit_anchors": {
+   "path": "/scratch/jagatsesh/wm/indic-watermarking/work/edit/human_passages.jsonl",
+   "exists": true,
+   "sha256": "3d47c0ea9e70ee7a0bfbe53581cedbab16ae5c42e192f0809999ccb73c868bc2",
+   "bytes": 9331208
+  },
+  "human.pool": {
+   "path": "/scratch/jagatsesh/wm/indic-watermarking/work/human_pool.jsonl",
+   "exists": true,
+   "sha256": "877a59070abca7b76820b88f45980cb244a35951613b3306b836cb5abf48392b",
+   "bytes": 157884045
+  }
+ },
+ "z_threshold": 3.0,
+ "environment": {
+  "host": "gpunode7.sharanga.local",
+  "python": "3.12.15",
+  "platform": "Linux-4.18.0-553.109.1.el8_10.x86_64-x86_64-with-glibc2.28",
+  "cpu_count": 64,
+  "torch": "2.15.0+cu132",
+  "transformers": "5.24.1",
+  "tokenizers": "0.23.3",
+  "accelerate": "1.16.0",
+  "gpus": [
+   "0, NVIDIA H200 NVL, 143771 MiB, 580.126.20",
+   "1, NVIDIA H200 NVL, 143771 MiB, 580.126.20"
+  ],
+  "CUDA_VISIBLE_DEVICES": "0,1",
+  "SLURM_JOB_ID": "476015",
+  "SLURM_JOB_NAME": "ashutosh",
+  "HF_HOME": "/scratch/jagatsesh/hf",
+  "git_commit": "16b97b3f603855f1c767028cd0f314c0a157306a",
+  "git_dirty_files": []
+ },
+ "status": "done",
+ "started_utc": "2026-11-29T02:09:03+00:00",
+ "finished_utc": "2026-11-29T19:44:52+00:00",
+ "argv": [
+  "promptset/scripts/run_study.py",
+  "--study",
+  "promptset/config/study.yaml",
+  "--set",
+  "generate.token_budget=250000",
+  "--set",
+  "generate.batch_size=64",
+  "--dump",
+  "dump/main",
+  "--set",
+  "filters=[split=pilot,main]"
+ ],
+ "stages": [
+  {
+   "stage": "model",
+   "status": "done",
+   "seconds": 0.0,
+   "model": "Qwen/Qwen3-14B",
+   "path": "/scratch/jagatsesh/hf/hub/models--Qwen--Qwen3-14B/snapshots/40c069824f4251a91eefaf281ebe4c544efd3e18"
+  },
+  {
+   "stage": "inputs:edit",
+   "status": "skipped",
+   "seconds": 0.0,
+   "reason": "unchanged"
+  },
+  {
+   "stage": "inputs:human_pool",
+   "status": "skipped",
+   "seconds": 0.0,
+   "reason": "unchanged"
+  },
+  {
+   "stage": "preflight",
+   "status": "done",
+   "seconds": 0.4,
+   "config_sha": "e8bbedfc9f3211c9",
+   "gpus": [
+    "0",
+    "1"
+   ],
+   "tokenizer": "Qwen/Qwen3-14B",
+   "missing_inputs": []
+  },
+  {
+   "stage": "gen:ox:a0",
+   "status": "done",
+   "seconds": 712.2,
+   "selected": 1173,
+   "todo": 1173,
+   "generated": 1173,
+   "shards": 2,
+   "returncodes": {
+    "0": 0,
+    "1": 0
+   }
+  },
+  {
+   "stage": "missing:ox",
+   "status": "done",
+   "seconds": 0.1,
+   "n": 0
+  },
+  {
+   "stage": "outline",
+   "status": "done",
+   "seconds": 0.3,
+   "rows": 1173
+  },
+  {
+   "stage": "gen:wm:a0",
+   "status": "done",
+   "seconds": 32718.8,
+   "selected": 8444,
+   "todo": 8444,
+   "generated": 8444,
+   "shards": 2,
+   "returncodes": {
+    "0": 0,
+    "1": 0
+   }
+  },
+  {
+   "stage": "trim:wm",
+   "status": "done",
+   "seconds": 395.7,
+   "passages": 75793,
+   "accepted": 68046,
+   "regen_ids": 5400
+  },
+  {
+   "stage": "gen:wm:a1",
+   "status": "done",
+   "seconds": 23893.7,
+   "selected": 4435,
+   "todo": 4435,
+   "generated": 4435,
+   "shards": 2,
+   "returncodes": {
+    "0": 0,
+    "1": 0
+   }
+  },
+  {
+   "stage": "trim:wm",
+   "status": "done",
+   "seconds": 406.6,
+   "passages": 75793,
+   "accepted": 69363,
+   "regen_ids": 4849
+  },
+  {
+   "stage": "missing:wm",
+   "status": "done",
+   "seconds": 1.8,
+   "missing": 0,
+   "dropped_after_attempts": 4849
+  },
+  {
+   "stage": "gen:ctrl:a0",
+   "status": "done",
+   "seconds": 2369.0,
+   "selected": 726,
+   "todo": 726,
+   "generated": 726,
+   "shards": 2,
+   "returncodes": {
+    "0": 0,
+    "1": 0
+   }
+  },
+  {
+   "stage": "trim:ctrl",
+   "status": "done",
+   "seconds": 20.7,
+   "passages": 5078,
+   "accepted": 4449,
+   "regen_ids": 397
+  },
+  {
+   "stage": "gen:ctrl:a1",
+   "status": "done",
+   "seconds": 1406.3,
+   "selected": 397,
+   "todo": 397,
+   "generated": 397,
+   "shards": 2,
+   "returncodes": {
+    "0": 0,
+    "1": 0
+   }
+  },
+  {
+   "stage": "trim:ctrl",
+   "status": "done",
+   "seconds": 19.6,
+   "passages": 5078,
+   "accepted": 4638,
+   "regen_ids": 314
+  },
+  {
+   "stage": "missing:ctrl",
+   "status": "done",
+   "seconds": 0.2,
+   "missing": 0,
+   "dropped_after_attempts": 314
+  },
+  {
+   "stage": "human:edit_anchors",
+   "status": "done",
+   "seconds": 37.6,
+   "passages": 10557,
+   "accepted": 7929
+  },
+  {
+   "stage": "human:pool",
+   "status": "done",
+   "seconds": 416.1,
+   "passages": 56304,
+   "accepted": 46556
+  },
+  {
+   "stage": "score:wm",
+   "status": "done",
+   "seconds": 316.7,
+   "rows": 69363
+  },
+  {
+   "stage": "score:raw.wm",
+   "status": "done",
+   "seconds": 176.0,
+   "rows": 16581
+  },
+  {
+   "stage": "score:ctrl",
+   "status": "done",
+   "seconds": 28.2,
+   "rows": 4638
+  },
+  {
+   "stage": "score:raw.ctrl",
+   "status": "done",
+   "seconds": 22.3,
+   "rows": 1123
+  },
+  {
+   "stage": "score:human.edit_anchors",
+   "status": "done",
+   "seconds": 46.2,
+   "rows": 7929
+  },
+  {
+   "stage": "score:human.pool",
+   "status": "done",
+   "seconds": 260.3,
+   "rows": 46556
+  },
+  {
+   "stage": "report",
+   "status": "done",
+   "seconds": 12.9,
+   "out": "/scratch/jagatsesh/wm/indic-watermarking/dump/main/report.md"
+  },
+  {
+   "stage": "analysis",
+   "status": "done",
+   "seconds": 86.0,
+   "out": "/scratch/jagatsesh/wm/indic-watermarking/dump/main/analysis/analysis.md"
+  }
+ ]
+}

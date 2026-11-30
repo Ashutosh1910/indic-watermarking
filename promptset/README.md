@@ -1,10 +1,10 @@
 # Prompt set: Hindi and English, model-ready
 
-This folder holds everything up to the GPU step: the prompts for watermarked generation with Qwen3-8B
-(SynthID-Text) in English and Hindi, at two kinds of fixed length (same words, same tokens). It also has the
+This folder holds everything up to the GPU step: the prompts for watermarked generation with Qwen3-14B
+(SynthID-Text; the study model, `promptset/config/generation.yaml`) in English and Hindi, at two kinds of fixed length (same words, same tokens). It also has the
 scripts that generate, trim and verify the outputs.
 
-* **G level** (generate from scratch): 517 prompt pairs from existing human-written prompt datasets. Every
+* **G level** (generate from scratch): 473 prompt pairs (517 selected, 44 dropped in review) from existing human-written prompt datasets. Every
   prompt is used in both languages: its native language plus an IndicTrans2 translation.
 * **Edit levels** (L1 proofread, L2 polish, L3 paraphrase, L4 rewrite, C continue, OX outline extraction,
   G title): prompts that ask the model to edit, continue, outline or retitle a human text taken from our
@@ -15,7 +15,11 @@ scripts that generate, trim and verify the outputs.
   the edit prompts and human pool, makes private keys and runs the analysis itself): see [JOB.md](JOB.md) and
   [ANALYSIS.md](ANALYSIS.md).
 
-## Status (2026-11-23)
+## Status
+
+The main run is done (2026-11-29, Qwen3-14B): results in [`results/main/`](../results/main/), write-up in
+[`docs/STUDY.md`](../docs/STUDY.md). The table below is the state of the prompt set as built (2026-11-23).
+
 
 | step | status |
 |---|---|
@@ -25,7 +29,7 @@ scripts that generate, trim and verify the outputs.
 | IndicTrans2 1B translation | **done**: all 517 rows (416 English→Hindi, 101 Hindi→English), IndicTrans2 1B on a Colab T4, `data/work/translated.jsonl`. Used exactly as produced. |
 | Translation review (flag or drop only, never rewrite) | done for all 517 rows: 37 dropped, 101 kept with a note, none rewritten (`data/work/translation_review.jsonl`). |
 | `data/G_prompts*.jsonl` | **built**: 473 pairs, 946 rows, strict validator 0 errors (`data/validation.md`). 44 of 517 pairs were dropped: 37 in review, 6 duplicates of another pair in either language (the Hindi-native copy is kept), 1 under 5 words. Main + pilot per genre: story 92, opinion 94, essay 85, personal 92. |
-| Edit-level prompts | done: 10,455 rows (en 5,120, hi 5,335) from 600 docs (300 per language, story/essay 50/50; hi: HindiSamay 225 + Samalochan 75, en: Medium 300), strict validator 0 errors, 7 balance warnings (`data/edit/`). The 156 MB JSONL and `human_passages.jsonl` are gitignored, and so are the HindiSamay / Medium texts (do not redistribute): fetch them from branch `add-hindi-corpora` and rebuild with the command in EDIT_LEVELS.md |
+| Edit-level prompts | done: 10,455 rows (en 5,120, hi 5,335) from 600 docs (300 per language, story/essay 50/50; hi: HindiSamay 225 + Samalochan 75, en: Medium 300), strict validator 0 errors, 7 balance warnings (`data/edit/`). The 156 MB JSONL and `human_passages.jsonl` are gitignored; the HindiSamay / Medium texts (do not redistribute) are in `data/`. Rebuild with the command in EDIT_LEVELS.md |
 | generate / trim / verify scripts and tests | done, 183 tests pass |
 
 The Hindi-native share stays low outside story (story 45 of 92, essay 14 of 85, opinion 3 of 94, personal 1 of
@@ -74,9 +78,9 @@ hash of the pair id, so they stay the same across rebuilds.
 | Aya dataset (hin, original annotations only) | hi | human-written Hindi requests | Apache 2.0 |
 | Anudesh (ai4bharat/indic-instruct-data-v0.1) | hi | human-written Hindi requests (English rows go to the English pool) | CC BY 4.0 |
 | IndicTrans2 1B (ai4bharat) | en↔hi | machine translation of every prompt into the other language | MIT (gated on HF: accept the terms) |
-| HindiSamay (hindisamay.com, MGAHV) | hi | edit levels: human base texts (stories and essays) | published with the authors' permission; copyright stays with the authors; **non-commercial research only, do not redistribute** (not in git: branch `add-hindi-corpora`) |
+| HindiSamay (hindisamay.com, MGAHV) | hi | edit levels: human base texts (stories and essays) | published with the authors' permission; copyright stays with the authors; **non-commercial research only, do not redistribute** (in `data/` on main since PR #5) |
 | Samalochan (samalochan.com) | hi | edit levels: human base texts (essays) | copyright of the authors; **research use only, do not redistribute** |
-| Medium (fabiochiu/medium-articles) | en | edit levels: human base texts (stories and essays) | dump labelled MIT, but copyright stays with each Medium author; **non-commercial research only, do not redistribute** (not in git: branch `add-hindi-corpora`) |
+| Medium (fabiochiu/medium-articles) | en | edit levels: human base texts (stories and essays) | dump labelled MIT, but copyright stays with each Medium author; **non-commercial research only, do not redistribute** (in `data/` on main since PR #5) |
 
 LMSYS-Chat-1M is excluded (no-redistribution license). Each row carries its `license`. The edit-level rows
 embed the corpus texts, so `data/edit/edit_prompts.jsonl` and `human_passages.jsonl` stay out of git, and
