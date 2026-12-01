@@ -105,7 +105,8 @@ Only things that need the model itself:
   the dump. They would explain *why* Hindi carries less watermark per token (tournament sampling can only move
   probability where the model is uncertain). Getting them needs a forward pass of Qwen3-14B over the saved token
   ids (`gen/*/*.jsonl`, `token_ids` with the prompt from `messages`): no sampling, much cheaper than the run, but
-  still a GPU job.
+  still a GPU job. It is ready to run: `entropy_pass.py` + `job/entropy_job.sh` (about 1-1.5 h on 2 H200), and its
+  output is joined to the g-values on CPU by `from_dump.py entropy` (guide: [ENTROPY.md](ENTROPY.md)).
 * **A trained (Bayesian) detector**: training itself can run on CPU from `tokens/` g-values, but it is not
   implemented here (see `synthid/synthid_wm/verify.py`).
 

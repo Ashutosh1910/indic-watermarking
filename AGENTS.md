@@ -68,6 +68,10 @@ python promptset/scripts/from_dump.py diagnose dump/main --out work/diag
 python promptset/scripts/from_dump.py show dump/main <id>
 python promptset/scripts/from_dump.py score dump/main my_edit.txt
 
+# per-token model entropy (GPU, ~1-1.5 h on 2 H200; promptset/ENTROPY.md), then its join to the g-values (CPU)
+sbatch promptset/job/entropy_job.sh
+python promptset/scripts/from_dump.py entropy dump/main --entropy work/entropy --out work/entropy_analysis
+
 # run the study (GPU server): see promptset/JOB.md
 ```
 
