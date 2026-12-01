@@ -23,6 +23,9 @@ tokenizer (a few MB, saved next to the dump by ``fetch``) that is enough to redo
     # score any new text with the run's keys (e.g. your own edit of a generation)
     python promptset/scripts/from_dump.py score dump/main my_edit.txt
 
+    # after the GPU entropy pass (entropy_pass.py, promptset/job/entropy_job.sh): strength vs model entropy
+    python promptset/scripts/from_dump.py entropy dump/main --entropy work/entropy --out work/entropy_analysis
+
     # one document end to end: prompt, human input, generation(s), every passage with its score
     python promptset/scripts/from_dump.py show dump/main L1_proofread-hindisamay-27f79d7fff-sw-hi
 
@@ -838,6 +841,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     v.add_argument("files", nargs="*", help="text files (default: stdin)")
     v.add_argument("--tokenizer", default="auto")
 
+    e = sub.add_parser("entropy", help="join entropy_pass.py output (GPU) to the g-values: strength vs model entropy")
+    e.add_argument("dump")
+    e.add_argument("--entropy", default="work/entropy", help="entropy_pass.py --out folder")
+    e.add_argument("--out", default="work/entropy_analysis")
+    e.add_argument("--streams", default="wm,ctrl")
+    e.add_argument("--tokenizer", default="auto")
+    e.add_argument("--per-token", action="store_true", help="also write tokens.npz (every aligned scored token)")
+
     s = sub.add_parser("show", help="one id end to end: prompt, input, generation, passages, scores")
     s.add_argument("dump")
     s.add_argument("id")
@@ -909,6 +920,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             out.append([name, r.n_tokens, r.n_scored, r.n_masked, round(r.z, 3),
                         round(r.z / math.sqrt(r.n_scored), 4) if r.n_scored else None, r.z > 3.0])
         print(md_table(["text", "tokens", "scored", "masked", "z", "strength", "z > 3"], out))
+        return 0
+    if a.cmd == "entropy":
+        import entropy_analysis
+        entropy_analysis.run(dump, Path(a.entropy), Path(a.out), load_tok(tokenizer_spec(dump, a.tokenizer)),
+                             a.streams.split(","), a.per_token)
         return 0
     if a.cmd == "show":
         show(dump, a.id, a.json)
